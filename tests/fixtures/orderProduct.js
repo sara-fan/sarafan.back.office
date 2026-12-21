@@ -7,11 +7,9 @@ export const currencies = [
   { value:840, name:'Доллар США', routeAlias:'usd', symbol:'$' },
   { value:978, name:'Евро', routeAlias:'eur', symbol:'€' }
 ]
-export const limit = { maximumAmount:900, currency:978, available:true, sourceEffectiveDate:'2026-09-15', maximumTotalUsd:1125,
-  exceededMessage:'Максимальная стоимость заказа при экспресс-перевозке 900€ с учётом резерва 10% на изменение курса' }
 export const productLimits = { minimumQuantity:1, maximumQuantity:4, defaultQuantity:1, storeNameMaximumLength:200, productNameMaximumLength:500,
   colorMaximumLength:200, sizeMaximumLength:200, commentMaximumLength:2000, sellerPriceCurrency:840,
-  maximumUnitPrice:99999999.99, priceDecimalPlaces:2, valueLimit:limit }
+  maximumUnitPrice:99999999.99, priceDecimalPlaces:2 }
 export const ops = { currencies, productLimits, statuses:[
   { value:0, name:'На проверке', routeAlias:'under_review', upperStatusValue:0, upperStatusName:'На проверке', upperStatusRouteAlias:'under_review' },
   { value:300, name:'Оплачен', routeAlias:'paid', upperStatusValue:300, upperStatusName:'Выполняется', upperStatusRouteAlias:'in_progress' }
@@ -20,8 +18,7 @@ export const product = { productName:'Чайник', storeName:'Магазин',
 export const details = {
   orderNumber:'12345678-1', status:0, sourceUrl:'https://shop.example/item',
   createdAt:'2026-09-15T10:00:00.123456Z', updatedAt:'2026-09-15T11:00:00.654321Z',
-  product, limitCheck:limit, canEditProduct:true, delivery:null, mainPaymentPaid:false, nextStage:null, customsPaid:false, canMarkCustomsPaid:false, canMarkOrderPaid:false, mainPaymentRub:null,
-  savedLimitSourceEffectiveDate:'2026-09-14',
+  product, canEditProduct:true, delivery:null, mainPaymentPaid:false, nextStage:null, customsPaid:false, canMarkCustomsPaid:false, canMarkOrderPaid:false, mainPaymentRub:null,
   imageUrl:'https://shop.example/item.png', dimensions:{ lengthCm:1, widthCm:2, heightCm:3 }, characteristics:{ Материал:'Сталь' },
   customer:{ lastName:'Иванов', firstName:'Иван', patronymic:null, phone:'+79991234567', email:null,
     passportSeries:null, passportNumber:null, passportIssueDate:null, passportIssuedBy:null, inn:null }

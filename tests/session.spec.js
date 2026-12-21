@@ -132,11 +132,11 @@ describe('staff session boundary', () => {
   })
   it('uses only staff detail/update endpoints and retains session on recoverable order failures', async () => {
     const fetch = vi.fn().mockResolvedValueOnce(auth()).mockResolvedValueOnce(response(200, {}))
-      .mockResolvedValueOnce(problemResponse(503, 'order-limit-rates-unavailable'))
+      .mockResolvedValueOnce(problemResponse(503, 'service-unavailable'))
     vi.stubGlobal('fetch', fetch)
     const s = createSession(); await s.login('a@b.test', 'password')
     await s.orderRequest('/orders/12345678-1')
-    await expect(s.orderRequest('/orders/12345678-1/product', { method:'PUT', body:'{}' })).rejects.toMatchObject({ code:'order_limit_rates_unavailable' })
+    await expect(s.orderRequest('/orders/12345678-1/product', { method:'PUT', body:'{}' })).rejects.toMatchObject({ code:'service_unavailable' })
     expect(fetch.mock.calls.at(-1)[0]).toBe('/api/v1/backoffice/orders/12345678-1/product')
     expect(fetch.mock.calls.at(-1)[1].method).toBe('PUT')
     expect(s.user.value).toEqual(identity)

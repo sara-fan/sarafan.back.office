@@ -9,7 +9,7 @@ import OrderView from '../src/views/OrderView.vue'
 import ConfirmDialog from '../src/components/ConfirmDialog.vue'
 import { createSarafanVuetify } from '../src/plugins/vuetify.js'
 import { CORE_PROBLEM_TYPES, createInternalProblem, ProblemError } from '../src/errors/problem.js'
-import { details, ops, limit } from './fixtures/orderProduct.js'
+import { details, ops } from './fixtures/orderProduct.js'
 import { pricingDetails, pricingOps } from './fixtures/orderPricing.js'
 
 const h = vi.hoisted(() => ({ session:{}, push:vi.fn(), leave:null, update:null, route:null }))
@@ -323,19 +323,8 @@ describe('staff order card', () => {
     expect(h.session.orderRequest).toHaveBeenCalledTimes(3)
     expect(document.activeElement).toBe(wrapper.get('#quantity').element)
     await wrapper.get('#quantity').setValue('4')
-    await wrapper.get('#sellerPrice').setValue('281,25')
-    expect(wrapper.get('#sellerTotal-error').text()).toBe('')
-    await wrapper.get('#sellerPrice').setValue('281.26')
-    expect(wrapper.get('#sellerTotal-error').text()).toBe(limit.exceededMessage)
-    expect(wrapper.get('#sellerTotal').attributes('aria-describedby')).toBe('sellerTotal-error')
-    expect(wrapper.get('button[aria-label="Сохранить изменения"]').element.disabled).toBe(true)
-    expect(wrapper.get('#sellerPrice').attributes('aria-describedby')).toContain('sellerTotal-error')
-    expect(wrapper.get('#sellerPrice').attributes('aria-invalid')).toBe('true')
-    expect(wrapper.findAll('[role="alert"]')).toHaveLength(0)
-    await vm().save()
-    expect(h.session.orderRequest).toHaveBeenCalledTimes(3)
-    expect(document.activeElement).toBe(wrapper.get('#sellerPrice').element)
-    expect(wrapper.findAllComponents(ConfirmDialog).every(dialog => !dialog.props('open'))).toBe(true)
+    await wrapper.get('#sellerPrice').setValue('42,50')
+    expect(wrapper.get('button[aria-label="Сохранить изменения"]').element.disabled).toBe(false)
     await wrapper.get('#sellerPrice').setValue('abc')
     expect(vm().total).toBe('—')
     expect(wrapper.get('#sellerTotal-error').text()).toBe('')
@@ -367,9 +356,9 @@ describe('staff order card', () => {
   it('retains failed form and presents field errors once', async () => {
     await render()
     await wrapper.get('#productName').setValue('Черновик')
-    h.session.orderRequest.mockRejectedValueOnce(createInternalProblem('invalidInput', { errors:{ sellerPrice:[limit.exceededMessage] } }))
+    h.session.orderRequest.mockRejectedValueOnce(createInternalProblem('invalidInput', { errors:{ sellerPrice:['Проверьте цену'] } }))
     await vm().save()
-    expect(wrapper.text().match(/Максимальная стоимость заказа/g)).toHaveLength(1)
+    expect(wrapper.text().match(/Проверьте цену/g)).toHaveLength(1)
     await wrapper.get('#sellerPrice').setValue('20')
     expect(vm().problem).toBeNull()
     h.session.orderRequest.mockRejectedValueOnce(new Error('secret'))
@@ -408,27 +397,21 @@ describe('staff order card', () => {
     expect(vm().details.orderNumber).toBe(details.orderNumber)
     expect(vm().problem).toBeNull()
   })
-  it('keeps read-only data and blocks save when rates are unavailable', async () => {
-    h.session.orderRequest.mockResolvedValueOnce({ ...details, sourceUrl:'javascript:secret', imageUrl:'data:secret', product:{ ...details.product, storeName:null }, savedLimitSourceEffectiveDate:null,
-      dimensions:null, characteristics:null, limitCheck:{ ...limit, available:false, maximumTotalUsd:null, sourceEffectiveDate:null } })
+  it('keeps metadata read-only while editing the price', async () => {
+    h.session.orderRequest.mockResolvedValueOnce({ ...details, sourceUrl:'javascript:secret', imageUrl:'data:secret', product:{ ...details.product, storeName:null },
+      dimensions:null, characteristics:null })
     await render()
     expect(wrapper.find('img').exists()).toBe(false)
     expect(wrapper.find('a').exists()).toBe(false)
     expect(wrapper.get('.product-page-link').text()).toBe('Страница товара недоступна')
-    expect(wrapper.get('button[aria-label="Сохранить изменения"]').attributes('disabled')).toBeDefined()
     expect(wrapper.get('.product-grid').attributes('disabled')).toBeUndefined()
     expect(wrapper.get('.total-line .staff-form-value').classes()).toContain('staff-form-value--readonly')
-    expect(wrapper.text()).toContain('Исправление товара временно недоступно')
-    expect(wrapper.find('.saved-limit').exists()).toBe(false)
     await wrapper.get('#sellerPrice').setValue('14009,99')
     expect(wrapper.get('#sellerTotal-error').text()).toBe('')
     expect(wrapper.get('.product-grid').attributes('disabled')).toBeUndefined()
     await wrapper.get('#sellerPrice').setValue('')
     expect(wrapper.get('.product-grid').attributes('disabled')).toBeUndefined()
     expect(wrapper.get('button[aria-label="Сохранить изменения"]').attributes('disabled')).toBeDefined()
-    await wrapper.get('#sellerPrice').setValue('11')
-    await vm().save()
-    expect(h.session.orderRequest).toHaveBeenCalledTimes(3)
   })
   it.each(['administrator','shift-manager','senior-operator','operator'])('allows the role %s only with server permission', async role => {
     h.session.user.value.roles = [role]
@@ -576,7 +559,7 @@ describe('pricing on the order card', () => {
     expect(wrapper.get('.order-dates').text()).toContain('обновлён:')
     expect(wrapper.text()).not.toContain('Финансовые значения сохранены')
     expect(wrapper.find('button#manualAmount300').exists()).toBe(false)
-    expect(vm().productEditingEnabled).toBe(false)
+    expect(wrapper.get('.product-grid').element.disabled).toBe(true)
   })
   it.each([CORE_PROBLEM_TYPES.orderUpdateConflict, CORE_PROBLEM_TYPES.orderNotEditable, CORE_PROBLEM_TYPES.orderReviewUnavailable, null])('retains failed pricing drafts and locks conflicts: %s', async type => {
     await render(); await edit(); await action('Применить').trigger('click')
@@ -685,7 +668,7 @@ describe('pricing recovery and field errors', () => {
 
 
 describe('save before order navigation', () => {
-  it.each([{ quantity:'1', price:'1200' }, { quantity:'5', price:'40' }])('disables saving before departure for an exceeded limit: %s', async ({ quantity, price }) => {
+  it.each([{ quantity:'1', price:'1.234' }, { quantity:'5', price:'40' }])('disables saving before departure for invalid product input: %s', async ({ quantity, price }) => {
     await render()
     await wrapper.get('#quantity').setValue(quantity)
     await wrapper.get('#sellerPrice').setValue(price)
@@ -837,16 +820,13 @@ describe('order confirmation action selection', () => {
 
 
 describe('review reconciliation actions', () => {
-  it('blocks an over-limit draft without requesting acknowledgement or saving', async () => {
+  it('saves the entered USD price', async () => {
     await render()
     await wrapper.get('#sellerPrice').setValue('1200')
-    expect(wrapper.get('button[aria-label="Сохранить изменения"]').element.disabled).toBe(true)
+    expect(wrapper.get('button[aria-label="Сохранить изменения"]').element.disabled).toBe(false)
+    h.session.orderRequest.mockResolvedValueOnce({ ...details, product:{ ...details.product, sellerPrice:{ amount:1200, currency:840 } } })
     await vm().save()
-    expect(h.session.orderRequest).toHaveBeenCalledTimes(3)
-    expect(wrapper.findAllComponents(ConfirmDialog).every(dialog => !dialog.props('open'))).toBe(true)
-    expect(vm().form.sellerPrice).toBe('1200')
-    expect(vm().dirty).toBe(true)
-    expect(h.push).not.toHaveBeenCalled()
+    expect(JSON.parse(h.session.orderRequest.mock.calls.at(-1)[1].body).sellerPrice.amount).toBe(1200)
   })
   it('cancels review actions without saving or losing the product draft', async () => {
     h.session.user.value = { id:1, roles:['shift-manager'] }
@@ -860,17 +840,15 @@ describe('review reconciliation actions', () => {
     wrapper.getComponent({ name:'VDialog' }).vm.$emit('update:modelValue', false)
     expect(vm().rejectionOpen).toBe(false)
     await wrapper.get('#sellerPrice').setValue('1200')
-    await vm().save()
     expect(wrapper.findAllComponents(ConfirmDialog).every(dialog => !dialog.props('open'))).toBe(true)
     expect(h.session.orderRequest).toHaveBeenCalledTimes(3)
     expect(vm().dirty).toBe(true)
     expect(vm().form.sellerPrice).toBe('1200')
     expect(h.push).not.toHaveBeenCalled()
   })
-  it('clears an over-limit draft when the staff identity changes', async () => {
+  it('clears a high-price draft when the staff identity changes', async () => {
     await render()
     await wrapper.get('#sellerPrice').setValue('1200')
-    await vm().save()
     h.session.user.value = { id:2, roles:['operator'] }
     await flushPromises()
     expect(h.session.orderRequest).toHaveBeenCalledTimes(3)
@@ -1172,7 +1150,7 @@ describe('review rejection independent of pricing', () => {
   });
 });
 
-it('shows both quantity and value-limit messages below their controls without changing the draft', async () => {
+it('shows quantity errors while retaining the merchandise total and draft', async () => {
   await render()
   await wrapper.get('#quantity').setValue('7')
   await wrapper.get('#sellerPrice').setValue('14009,99')
@@ -1180,8 +1158,7 @@ it('shows both quantity and value-limit messages below their controls without ch
   const totalField = wrapper.get('.total-line')
   expect(totalField.get('output').text()).toBe('98\u00a0069,93')
   expect(totalField.get('label').attributes('for')).toBe('sellerTotal')
-  expect(totalField.get('.field-error').text()).toBe(limit.exceededMessage)
-  expect(wrapper.text().split(limit.exceededMessage)).toHaveLength(2)
+  expect(totalField.get('.field-error').text()).toBe('')
   expect(wrapper.findAll('[role="alert"]')).toHaveLength(0)
   expect(vm().form.quantity).toBe('7')
   expect(vm().form.sellerPrice).toBe('14009,99')
@@ -1195,7 +1172,7 @@ it('shows both quantity and value-limit messages below their controls without ch
   await vm().save()
   expect(h.session.orderRequest).toHaveBeenCalledTimes(3)
   await wrapper.get('#quantity').setValue('4')
-  await wrapper.get('#sellerPrice').setValue('281,25')
+  await wrapper.get('#sellerPrice').setValue('42,50')
   expect(wrapper.get('#quantity-error').text()).toBe('')
   expect(totalField.get('.field-error').text()).toBe('')
   expect(wrapper.get('button[aria-label="Сохранить изменения"]').element.disabled).toBe(false)
@@ -1203,15 +1180,11 @@ it('shows both quantity and value-limit messages below their controls without ch
 it('does not duplicate an authoritative unit-price error beside the calculated total', async () => {
   await render()
   await wrapper.get('#sellerPrice').setValue('1200')
-  expect(wrapper.get('#sellerTotal-error').text()).toBe(limit.exceededMessage)
-  vm().problem = createInternalProblem('invalidInput', { errors:{ sellerPrice:[limit.exceededMessage] } })
+  vm().problem = createInternalProblem('invalidInput', { errors:{ sellerPrice:['Проверьте цену'] } })
   await flushPromises()
-  expect(wrapper.get('#sellerPrice-error').text()).toBe(limit.exceededMessage)
+  expect(wrapper.get('#sellerPrice-error').text()).toBe('Проверьте цену')
   expect(wrapper.get('#sellerTotal-error').text()).toBe('')
-  expect(wrapper.text().split(limit.exceededMessage)).toHaveLength(2)
-  expect(wrapper.get('button[aria-label="Сохранить изменения"]').element.disabled).toBe(true)
-  await vm().save()
-  expect(h.session.orderRequest).toHaveBeenCalledTimes(3)
+  expect(wrapper.text().split('Проверьте цену')).toHaveLength(2)
 })
 
 describe('main payment confirmation', () => {
