@@ -6,7 +6,7 @@ import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 import { validateHistoryDetail, validateHistoryOps, historyItemIsValid, normalizeHistoryFilters, historyDefaults } from '../src/orderHistory.js'
 import OrderHistoryDetails from '../src/components/OrderHistoryDetails.vue'
-import { createSarafanVuetify } from '../src/plugins/vuetify.js'
+import { historyGlobal } from './fixtures/historyGlobal.js'
 import { ops as orderOps } from './fixtures/orderProduct.js'
 import { pricingOps } from './fixtures/orderPricing.js'
 
@@ -21,7 +21,7 @@ it('reads and renders independent duty payment history with unchanged status', (
   expect(historyItemIsValid(row, ops)).toBe(true)
   expect(normalizeHistoryFilters({ ...historyDefaults.filters, area:32 }).area).toBe(32)
   expect(validateHistoryDetail(detail, row, ops, orderOps, pricingOps)).toBe(detail)
-  const wrapper = mount(OrderHistoryDetails, { props:{ detail, orderOps, pricingOps }, global:{ plugins:[createSarafanVuetify()] } })
+  const wrapper = mount(OrderHistoryDetails, { props:{ detail, orderOps, pricingOps }, global:historyGlobal() })
   expect(wrapper.text()).toContain('Таможенная пошлина оплачена')
   expect(wrapper.text()).toContain('Нет')
   expect(wrapper.text()).toContain('Да')
@@ -42,7 +42,7 @@ it.each([100, 200])('renders version-3 order payment status evidence from %s', b
   const event = { ...row, kind:1000, areas:8 }
   const paid = { ...detail, event, version:3, statusBefore:before, statusAfter:300, customsPaidBefore:null, customsPaidAfter:null }
   expect(validateHistoryDetail(paid, event, metadata, orderOps, pricingOps)).toBe(paid)
-  const wrapper = mount(OrderHistoryDetails, { props:{ detail:paid, orderOps, pricingOps }, global:{ plugins:[createSarafanVuetify()] } })
+  const wrapper = mount(OrderHistoryDetails, { props:{ detail:paid, orderOps, pricingOps }, global:historyGlobal() })
   expect(wrapper.text()).toContain('Оплачен'); wrapper.unmount()
   for (const patch of [{ version:1 }, { statusBefore:0 }, { statusAfter:100 }, { reviewReason:'reason' }, { event:{ ...event, areas:32 } }]) {
     const invalid = { ...paid, ...patch }
