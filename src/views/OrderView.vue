@@ -23,7 +23,7 @@ import { manualPricingTariffs, optionalServices, pricingForm, pricingPayload, va
 import { CORE_PROBLEM_TYPES, createInternalProblem, formPageProblem, normalizeProblem, problemFieldErrors } from '../errors/problem.js'
 import { formatMoneyAmount } from '../moneyFormatting.js'
 import { safeOrderSource } from '../orderFormatting.js'
-import { CUSTOMER_FIELDS, PRODUCT_FIELDS, productExceedsLimit, priceCents, productForm, productPayload, productValidation, validateOrderDetails } from '../orderProduct.js'
+import { CUSTOMER_FIELDS, PRODUCT_FIELDS, priceCents, productForm, productPayload, productValidation, validateOrderDetails } from '../orderProduct.js'
 import { can } from '../roles.js'
 import { useSession } from '../stores/session.js'
 
@@ -50,7 +50,6 @@ const pricing = ref(null)
 const pricingOps = ref(null)
 const dollarSymbol = computed(() => ops.value?.currencies.find(item => item.routeAlias === 'usd')?.symbol ?? '')
 const rubSymbol = computed(() => ops.value?.currencies.find(item => item.routeAlias === 'rub')?.symbol ?? '')
-const euroSymbol = computed(() => ops.value?.currencies.find(item => item.routeAlias === 'eur')?.symbol ?? '')
 const pricingDraft = ref(null), pricingBaseline = ref(''), pricingEditing = ref(false), confirmingPrice = ref(false)
 const pricingDirty = computed(() => !!pricingDraft.value && JSON.stringify(pricingDraft.value) !== pricingBaseline.value)
 const productDirty = computed(() => form.value !== null && JSON.stringify(form.value) !== baseline.value)
@@ -136,17 +135,10 @@ let version = 0
 let confirmAction = null
 const dirty = computed(() => productDirty.value || pricingDirty.value || pricingEditing.value)
 const editable = computed(() => details.value?.canEditProduct && can(session.user.value, 'manualQuotes') && !locked.value)
-const productEditingEnabled = computed(() => editable.value)
-const productSavingEnabled = computed(() => editable.value && (details.value?.limitCheck.available))
-const limitRatesUnavailable = computed(() => editable.value && details.value?.limitCheck.available === false)
-const localProblem = computed(() => productEditingEnabled.value && form.value
-  ? productValidation(form.value, ops.value.productLimits, details.value.limitCheck) : null)
+const localProblem = computed(() => editable.value && form.value
+  ? productValidation(form.value, ops.value.productLimits) : null)
 const fieldProblem = computed(() => problem.value ?? localProblem.value)
-const valueLimitExceeded = computed(() => productEditingEnabled.value && form.value && productExceedsLimit(form.value, details.value.limitCheck))
-const productSaveBlocked = computed(() => !productSavingEnabled.value || !!localProblem.value || valueLimitExceeded.value)
-const totalLimitProblem = computed(() => valueLimitExceeded.value
-  && !problemFieldErrors(fieldProblem.value, 'sellerPrice').length
-  ? createInternalProblem('invalidInput', { errors:{ sellerTotal:[details.value.limitCheck.exceededMessage] } }) : null)
+const productSaveBlocked = computed(() => !editable.value || !!localProblem.value)
 const pricingFields = computed(() => pricingEditable.value && pricing.value && manualPricingTariffs(pricing.value, pricingOps.value).some(item =>
   !optionalServices(pricingOps.value).some(service => service.value === item.service) || pricing.value.calculation.inputs.selectedServices.includes(item.service)) ? ['manualAmounts'] : [])
 const pageProblem = computed(() => formPageProblem(fieldProblem.value, [...(details.value && form.value ? PRODUCT_FIELDS : []), ...pricingFields.value]))
@@ -431,7 +423,7 @@ watch(() => route.params.orderNumber, () => {
 onMounted(() => { globalThis.addEventListener('beforeunload', beforeUnload); load() })
 onUnmounted(() => { clear(); globalThis.removeEventListener('beforeunload', beforeUnload) })
 function productValidationFields() {
-  return [...validationFields(fieldProblem.value), ...validationFields(totalLimitProblem.value, { aliases:{ sellerTotal:'sellerPrice' } })]
+  return validationFields(fieldProblem.value)
 }
 async function save() {
   productExpanded.value = true
@@ -578,12 +570,6 @@ const focusAfter = useValidationFocus(focusRoot, { context:() => [session.user.v
       >
         Данные заказа изменились. Обновите карточку перед сохранением.
       </p>
-      <p
-        v-else-if="limitRatesUnavailable"
-        role="status"
-      >
-        Исправление товара временно недоступно: не удалось получить общую пару курсов {{ dollarSymbol }}/{{ rubSymbol }} и {{ euroSymbol }}/{{ rubSymbol }}.
-      </p>
       <CollapsibleSection
         v-model="productExpanded"
         title="Товар"
@@ -597,7 +583,7 @@ const focusAfter = useValidationFocus(focusRoot, { context:() => [session.user.v
         >
           <fieldset
             class="product-grid staff-form-grid"
-            :disabled="busy || !productEditingEnabled || pricingDirty || pricingEditing"
+            :disabled="busy || !editable || pricingDirty || pricingEditing"
           >
             <div class="product-name-cell">
               <FormField
@@ -622,16 +608,7 @@ const focusAfter = useValidationFocus(focusRoot, { context:() => [session.user.v
                 :label="`Цена за единицу, ${dollarSymbol}`"
                 inputmode="decimal"
                 :problem="fieldProblem"
-              >
-                <template #control="{ controlAttrs }">
-                  <input
-                    v-model="form.sellerPrice"
-                    v-bind="controlAttrs"
-                    :aria-invalid="controlAttrs['aria-invalid'] || !!totalLimitProblem"
-                    :aria-describedby="`${controlAttrs['aria-describedby']} sellerTotal-error`"
-                  >
-                </template>
-              </FormField>
+              />
             </div>
             <div class="quantity-cell">
               <FormField
@@ -646,7 +623,6 @@ const focusAfter = useValidationFocus(focusRoot, { context:() => [session.user.v
               <FormField
                 name="sellerTotal"
                 :label="`Общая цена, ${dollarSymbol}`"
-                :problem="totalLimitProblem"
               >
                 <template #control="{ controlAttrs }">
                   <output
