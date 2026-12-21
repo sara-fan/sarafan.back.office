@@ -2,12 +2,12 @@
 // All rights reserved.
 // This file is a part of the Sarafan application
 
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { reactive, ref } from 'vue'
 import OrderHistoryView from '../src/views/OrderHistoryView.vue'
 import OrderHistoryDetails from '../src/components/OrderHistoryDetails.vue'
-import { createSarafanVuetify } from '../src/plugins/vuetify.js'
+import { historyGlobal } from './fixtures/historyGlobal.js'
 import { validateHistoryOps, historyItemIsValid, normalizeHistoryFilters, historyDefaults, validateHistoryDetail } from '../src/orderHistory.js'
 import { ops as orderOps, product } from './fixtures/orderProduct.js'
 import { pricingOps, pricingDetails } from './fixtures/orderPricing.js'
@@ -29,7 +29,7 @@ function resultFor(path, items = [row], total = 1) {
 const pending = () => { let resolve, reject; return { promise:new Promise((a, b) => { resolve = a; reject = b }), resolve, reject } }
 let wrapper
 const vm = () => wrapper.vm.$.setupState
-async function render() { wrapper = mount(OrderHistoryView, { global:{ plugins:[createSarafanVuetify()] } }); await flushPromises() }
+async function render() { wrapper = mount(OrderHistoryView, { global:historyGlobal() }); await flushPromises() }
 beforeEach(() => {
   globalThis.localStorage.clear(); h.route = reactive({ params:{ orderNumber:'12345678-1' } }); h.push.mockReset().mockResolvedValue()
   h.session.user = ref({ id:1, roles:['operator'] }); h.session.viewStateMemory = new Map()
@@ -138,7 +138,7 @@ describe('Vuetify order history', () => {
 describe('historical detail rendering', () => {
   it('shows before/after and missing creation details without editing controls', () => {
     wrapper = mount(OrderHistoryDetails, { props:{ detail:{ ...detail, missingCreationDetails:true,
-      productBefore:{ ...product, quantity:2, size:'L' }, statusBefore:300, pricingBefore:pricingDetails.calculation, validUntilBefore:'2026-09-25T10:00:00Z' }, orderOps, pricingOps }, global:{ plugins:[createSarafanVuetify()] } })
+      productBefore:{ ...product, quantity:2, size:'L' }, statusBefore:300, pricingBefore:pricingDetails.calculation, validUntilBefore:'2026-09-25T10:00:00Z' }, orderOps, pricingOps }, global:historyGlobal() })
     expect(wrapper.text()).toContain('Известна только дата создания')
     expect(wrapper.text()).toContain('Оплачен'); expect(wrapper.text()).toContain('Стоимость без изменений')
     expect(wrapper.find('input').exists()).toBe(false)
@@ -205,13 +205,13 @@ describe('history evidence boundaries', () => {
     expect(validateHistoryDetail(cancelled, cancelledRow, ops, orderOpsWithCancelled, pricingOps).cancellationReason)
       .toBe(cancelled.cancellationReason)
     wrapper = mount(OrderHistoryDetails, { props:{ detail:cancelled, orderOps:orderOpsWithCancelled, pricingOps },
-      global:{ plugins:[createSarafanVuetify()] } })
+      global:historyGlobal() })
     expect(wrapper.text()).toContain(cancelled.cancellationReason)
     expect(wrapper.find('script').exists()).toBe(false)
   })
   it('renders a timestamp-only legacy creation without inventing field or price values', () => {
     wrapper = mount(OrderHistoryDetails, { props:{ detail:{ ...detail, missingCreationDetails:true,
-      productBefore:null, productAfter:null, statusBefore:null, statusAfter:null, sourceUrl:null, pricingAfter:null }, orderOps, pricingOps }, global:{ plugins:[createSarafanVuetify()] } })
+      productBefore:null, productAfter:null, statusBefore:null, statusAfter:null, sourceUrl:null, pricingAfter:null }, orderOps, pricingOps }, global:historyGlobal() })
     expect(wrapper.text()).toContain('Известна только дата создания')
     expect(wrapper.find('table').exists()).toBe(false)
   })
@@ -220,7 +220,7 @@ describe('history evidence boundaries', () => {
     const component = calculation.components[0]
     component.tariff = null; calculation.inputs.manualAmounts[component.service] = 7
     wrapper = mount(OrderHistoryDetails, { props:{ detail:{ ...detail,
-      productBefore:product, productAfter:null, statusBefore:0, statusAfter:null, sourceUrl:null, pricingAfter:calculation }, orderOps, pricingOps }, global:{ plugins:[createSarafanVuetify()] } })
+      productBefore:product, productAfter:null, statusBefore:0, statusAfter:null, sourceUrl:null, pricingAfter:calculation }, orderOps, pricingOps }, global:historyGlobal() })
     expect(wrapper.text()).toContain('100,00$')
     expect(wrapper.text()).not.toContain('Ручная сумма')
     expect(wrapper.text()).toContain('Чайник')
@@ -249,7 +249,7 @@ it('clears actor search and ignores a detail failure after the list refreshes', 
 it('renders accessible compact headers, total and separately marked extras', () => {
   const pricingAfter = globalThis.structuredClone(pricingDetails.calculation)
   Object.assign(pricingAfter.components.find(item => item.service === 300), { state:0, amount:0, amountRub:0 })
-  wrapper = mount(OrderHistoryDetails, { props:{ detail:{ ...detail, pricingBefore:pricingDetails.calculation, pricingAfter }, orderOps, pricingOps }, global:{ plugins:[createSarafanVuetify()] } })
+  wrapper = mount(OrderHistoryDetails, { props:{ detail:{ ...detail, pricingBefore:pricingDetails.calculation, pricingAfter }, orderOps, pricingOps }, global:historyGlobal() })
   const table = wrapper.get('.price-comparison')
   expect(table.findAll('thead th[scope="col"]').map(item => item.text())).toEqual(['Компонент', 'Было', 'Стало', 'Причина'])
   const body = table.findAll('tbody tr')
@@ -264,7 +264,7 @@ it('renders accessible compact headers, total and separately marked extras', () 
 })
 
 it('shows the saved confirmed rate beneath the historical total', () => {
-  wrapper = mount(OrderHistoryDetails, { props:{ detail:{ ...detail, validUntilAfter:'2026-09-25T10:00:00Z' }, orderOps, pricingOps }, global:{ plugins:[createSarafanVuetify()] } })
+  wrapper = mount(OrderHistoryDetails, { props:{ detail:{ ...detail, validUntilAfter:'2026-09-25T10:00:00Z' }, orderOps, pricingOps }, global:historyGlobal() })
   const total = wrapper.get('.price-comparison tbody tr.price-total th')
   expect(total.get('.price-total-context').text()).toBe('Итого, утверждённая стоимость $ 80.0000 ₽ (ЦБ РФ, 24.09.2026)')
   expect(total.get('small.price-note.price-total-rate').text()).toBe('$ 80.0000 ₽ (ЦБ РФ, 24.09.2026)')
@@ -281,14 +281,14 @@ it('accepts and displays privacy-safe checkout history details', () => {
   expect(validateHistoryDetail(checkout, event, currentOps, quoteOps, pricingOps)).toBe(checkout)
   for (const change of [{ checkoutDeliveryName:null }, { checkoutDeliveryName:'' }, { checkoutDeliveryName:'a'.repeat(501) }, { statusAfter:'100' }, { version:1 }])
     expect(() => validateHistoryDetail({ ...checkout, ...change }, event, currentOps, quoteOps, pricingOps)).toThrow()
-  wrapper = mount(OrderHistoryDetails, { props:{ detail:checkout, orderOps:quoteOps, pricingOps }, global:{ plugins:[createSarafanVuetify()] } })
+  wrapper = mount(OrderHistoryDetails, { props:{ detail:checkout, orderOps:quoteOps, pricingOps }, global:historyGlobal() })
   expect(wrapper.text()).toContain('Данные получателя сохранены. Способ доставки: Пункт выдачи.')
 })
 
 it('renders unknown historical statuses without a catalogue entry', () => {
   const value = { ...detail, statusBefore:999, statusAfter:1001 }
   expect(validateHistoryDetail(value, row, ops, orderOps, pricingOps)).toBe(value)
-  const rendered = mount(OrderHistoryDetails, { props:{ detail:value, orderOps, pricingOps }, global:{ plugins:[createSarafanVuetify()] } })
+  const rendered = mount(OrderHistoryDetails, { props:{ detail:value, orderOps, pricingOps }, global:historyGlobal() })
   expect(rendered.text()).toContain('Статус 999')
   expect(rendered.text()).toContain('Статус 1001')
   rendered.unmount()
@@ -313,7 +313,7 @@ describe('extensible history metadata and retained evidence', () => {
       cancellationReason:null, reviewReason:kind === 600 ? '<script>Причина</script>' : null,
       checkoutDeliveryName:kind === 800 ? 'Пункт выдачи' : null };
     expect(validateHistoryDetail(value, event, extension([600, 700, 800]), orderOps, pricingOps)).toBe(value);
-    const rendered = mount(OrderHistoryDetails, { props:{ detail:value, orderOps, pricingOps }, global:{ plugins:[createSarafanVuetify()] } });
+    const rendered = mount(OrderHistoryDetails, { props:{ detail:value, orderOps, pricingOps }, global:historyGlobal() });
     expect(rendered.text()).toContain('Статус 999');
     expect(rendered.text()).toContain('Статус 1001');
     expect(rendered.find('script').exists()).toBe(false);
@@ -343,7 +343,7 @@ describe('extensible history metadata and retained evidence', () => {
   });
 });
 
-it('reads version-six registration evidence and preserves unfamiliar order statuses', () => {
+it('reads version-six registration evidence and preserves unfamiliar order statuses', async () => {
   const metadata = { ...ops, kinds:[...ops.kinds, { value:1300, name:'Создан таможенный реестр', routeAlias:'logibooks' }],
     areas:[...ops.areas, { value:64, name:'Таможенный реестр', routeAlias:'logibooks' }] }
   expect(validateHistoryOps(metadata)).toBe(metadata)
@@ -359,9 +359,11 @@ it('reads version-six registration evidence and preserves unfamiliar order statu
     { logibooks:{ ...evidence.logibooks, parcelId:0 } }, { logibooks:{ ...manual.logibooks, reconcilerId:null } },
     { logibooks:{ ...manual.logibooks, reconcilerName:'' } }, { logibooks:{ ...manual.logibooks, reconciledAt:'bad' } }])
     expect(() => validateHistoryDetail({ ...evidence, ...change }, event, metadata, orderOps, pricingOps)).toThrow()
-  const rendered = mount(OrderHistoryDetails, { props:{ detail:manual, orderOps, pricingOps }, global:{ plugins:[createSarafanVuetify()] } })
+  const rendered = mount(OrderHistoryDetails, { props:{ detail:manual, orderOps, pricingOps }, global:historyGlobal() })
   expect(rendered.text()).toContain('Таможенный реестр: 10'); expect(rendered.text()).toContain('Проверяющий')
-  expect(rendered.findComponent({ name:'RouterLink' }).exists()).toBe(false)
+  expect(rendered.findComponent(RouterLinkStub).exists()).toBe(false)
   h.session.user.value = { id:1, roles:['administrator'] }
+  await flushPromises()
+  expect(rendered.getComponent(RouterLinkStub).props('to')).toBe('/logibooks-registers/' + manual.logibooks.operationId)
   rendered.unmount()
 })
