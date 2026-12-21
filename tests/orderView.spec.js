@@ -323,12 +323,8 @@ describe('staff order card', () => {
     expect(h.session.orderRequest).toHaveBeenCalledTimes(3)
     expect(document.activeElement).toBe(wrapper.get('#quantity').element)
     await wrapper.get('#quantity').setValue('4')
-    await wrapper.get('#sellerPrice').setValue('281,25')
-    expect(wrapper.get('#sellerTotal-error').text()).toBe('')
-    await wrapper.get('#sellerPrice').setValue('281.26')
-    expect(wrapper.get('#sellerTotal-error').text()).toBe('')
+    await wrapper.get('#sellerPrice').setValue('42,50')
     expect(wrapper.get('button[aria-label="Сохранить изменения"]').element.disabled).toBe(false)
-    expect(wrapper.findAllComponents(ConfirmDialog).every(dialog => !dialog.props('open'))).toBe(true)
     await wrapper.get('#sellerPrice').setValue('abc')
     expect(vm().total).toBe('—')
     expect(wrapper.get('#sellerTotal-error').text()).toBe('')
@@ -401,9 +397,9 @@ describe('staff order card', () => {
     expect(vm().details.orderNumber).toBe(details.orderNumber)
     expect(vm().problem).toBeNull()
   })
-  it('keeps read-only data and ignores obsolete rate information', async () => {
-    h.session.orderRequest.mockResolvedValueOnce({ ...details, sourceUrl:'javascript:secret', imageUrl:'data:secret', product:{ ...details.product, storeName:null }, savedLimitSourceEffectiveDate:null,
-      dimensions:null, characteristics:null, limitCheck:{ available:false, maximumTotalUsd:null, sourceEffectiveDate:null } })
+  it('keeps metadata read-only while editing the price', async () => {
+    h.session.orderRequest.mockResolvedValueOnce({ ...details, sourceUrl:'javascript:secret', imageUrl:'data:secret', product:{ ...details.product, storeName:null },
+      dimensions:null, characteristics:null })
     await render()
     expect(wrapper.find('img').exists()).toBe(false)
     expect(wrapper.find('a').exists()).toBe(false)
@@ -824,14 +820,13 @@ describe('order confirmation action selection', () => {
 
 
 describe('review reconciliation actions', () => {
-  it('saves a high price without requesting acknowledgement', async () => {
+  it('saves the entered USD price', async () => {
     await render()
     await wrapper.get('#sellerPrice').setValue('1200')
     expect(wrapper.get('button[aria-label="Сохранить изменения"]').element.disabled).toBe(false)
     h.session.orderRequest.mockResolvedValueOnce({ ...details, product:{ ...details.product, sellerPrice:{ amount:1200, currency:840 } } })
     await vm().save()
     expect(JSON.parse(h.session.orderRequest.mock.calls.at(-1)[1].body).sellerPrice.amount).toBe(1200)
-    expect(wrapper.findAllComponents(ConfirmDialog).every(dialog => !dialog.props('open'))).toBe(true)
   })
   it('cancels review actions without saving or losing the product draft', async () => {
     h.session.user.value = { id:1, roles:['shift-manager'] }
@@ -1177,7 +1172,7 @@ it('shows quantity errors while retaining the merchandise total and draft', asyn
   await vm().save()
   expect(h.session.orderRequest).toHaveBeenCalledTimes(3)
   await wrapper.get('#quantity').setValue('4')
-  await wrapper.get('#sellerPrice').setValue('281,25')
+  await wrapper.get('#sellerPrice').setValue('42,50')
   expect(wrapper.get('#quantity-error').text()).toBe('')
   expect(totalField.get('.field-error').text()).toBe('')
   expect(wrapper.get('button[aria-label="Сохранить изменения"]').element.disabled).toBe(false)

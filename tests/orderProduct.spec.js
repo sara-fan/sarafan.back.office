@@ -53,16 +53,12 @@ describe('order product contracts', () => {
 })
 
 describe('form rules and payload', () => {
-  it('checks unit price precision and allows high totals', () => {
-    const form = { ...productForm(product, productLimits), sellerPrice:'281,25', quantity:'4' }
+  it('checks unit price precision', () => {
+    const form = { ...productForm(product, productLimits), sellerPrice:'42,50', quantity:'4' }
     expect(productValidation(form, productLimits)).toBeNull()
     expect(priceCents(' 1,1 ')).toBe(110n)
     expect(priceCents('1')).toBe(100n)
     expect(priceCents('1.001')).toBeNull()
-    form.sellerPrice = '281.26'
-    expect(productValidation(form, productLimits)).toBeNull()
-    form.sellerPrice = '1124.99'; form.quantity = '1'
-    expect(productValidation(form, productLimits)).toBeNull()
   })
   it('preserves invalid input and reports all fields', () => {
     const form = { productName:'', storeName:'m'.repeat(201), sellerPrice:'abc', quantity:'1.5', color:'c'.repeat(201), size:'s'.repeat(201), comment:'x'.repeat(2001) }

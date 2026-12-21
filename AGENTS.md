@@ -234,7 +234,7 @@ For other comment-capable formats, use the same three lines with that format's n
 ## Product review results
 
 - REVIEW at `f9d10cf3e3d2cc181d7853e0ea358b7a98d60090` and specification #12 govern review outcomes. Administrator/Shift manager may finish an UnderReview order as CannotDeliver with a required free-text reason. Derive rejection capability from the recognized review status and staff role independently of pricing DTO/metadata availability or editability; keep busy, dirty-draft and conflict guards for both the header action and handler; use structured field errors, exact ExpectedUpdatedAt and current identity/order guards. Render reasons only as text.
-- Per sara-fan/sarafan#20, keep the merchandise total read-only and enforce the Ops quantity limit without any total cap or paired-rate dependency. Every staff product correction requires a nonblank name and positive USD price; incomplete creation snapshots remain readable. Unknown customs does not block confirmation of a complete included total. Version-3 history represents rejection and quote expiry while older evidence remains readable.
+- Keep the merchandise total read-only and enforce the Ops quantity limit. Every staff product correction requires a nonblank name and positive USD price; incomplete creation snapshots remain readable. Unknown customs does not block confirmation of a complete included total. Version-3 history represents rejection and quote expiry while older evidence remains readable.
 
 - Checkout history adds kind 800, area 16 and evidence version 4. Display its server-provided delivery method name; checkout recipient/passport evidence remains private on the server. Preserve reads of previous history versions and metadata.
 
